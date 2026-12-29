@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="الساعة" />
+  <meta name="theme-color" content="#000000" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>الساعة والمنبه</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #1c1c1e;
+      --surface-2: #2c2c2e;
+      --border: #38383a;
+      --text: #ffffff;
+      --muted: #8e8e93;
+      --accent: #ff9f0a;
+      --green: #30d158;
+      --red: #ff453a;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Arabic", system-ui, sans-serif;
+      overscroll-behavior-y: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    input, select { -webkit-user-select: text; user-select: text; }
+    button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
+    .app {
+      min-height: 100dvh;
+      max-width: 480px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      padding-top: calc(var(--safe-top) + 8px);
+      background: var(--bg);
+    }
+    main {
+      flex: 1;
+      padding: 0 16px calc(86px + var(--safe-bottom));
+    }
+    .hidden { display: none !important; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 36px;
+    }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; }
+    .link-btn { color: var(--accent); font-size: 16px; font-weight: 500; padding: 6px 4px; }
+    .icon-btn {
+      width: 34px; height: 34px; border-radius: 50%;
+      color: var(--accent); font-size: 28px; line-height: 1;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .pill-btn {
+      font-size: 12px; font-weight: 600; color: var(--accent);
+      background: var(--surface); border: 1px solid var(--border);
+      padding: 6px 12px; border-radius: 999px;
+    }
+    .pill-btn.muted { color: var(--muted); }
+    .pill-btn.active { background: rgba(255, 159, 10, 0.18); border-color: var(--accent); color: var(--accent); }
+    h1 { font-size: 32px; font-weight: 700; margin: 6px 0 12px; letter-spacing: -0.4px; }
+    h2 { font-size: 18px; font-weight: 600; margin: 18px 0 8px; padding-bottom: 8px; border-bottom: 0.5px solid var(--border); }
+    .num-ltr { direction: ltr; unicode-bidi: embed; font-variant-numeric: tabular-nums; }
+    .card {
+      background: var(--surface);
+      border: 0.5px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 14px;
+    }
+    .install-banner {
+      background: var(--surface);
+      border: 1px solid rgba(255, 159, 10, 0.45);
+      border-radius: 16px;
+      padding: 12px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .install-banner strong { display: block; font-size: 14px; }
+    .install-banner span { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .next-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 8px;
+    }
+    .next-banner .label { font-size: 12px; color: var(--muted); }
+    .next-banner .value { font-size: 14px; font-weight: 600; margin-top: 3px; }
+    .next-banner .live { font-size: 18px; font-weight: 600; color: var(--accent); white-space: nowrap; }
+    .list { border-top: 0.5px solid var(--border); border-bottom: 0.5px solid var(--border); }
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 0;
+      border-bottom: 0.5px solid var(--border);
+    }
+    .row:last-child { border-bottom: none; }
+    .row-main { flex: 1; min-width: 0; }
+    .dim { opacity: 0.48; }
+    .time-lg { display: flex; align-items: baseline; gap: 6px; }
+    .time-lg .digits { font-size: 46px; font-weight: 200; line-height: 1; }
+    .time-lg .period { font-size: 20px; font-weight: 300; }
+    .row-sub { font-size: 13px; color: var(--muted); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .city-meta { font-size: 12px; color: var(--muted); }
+    .city-name { font-size: 24px; font-weight: 500; margin-top: 2px; }
+    .city-time .digits { font-size: 38px; font-weight: 200; line-height: 1; }
+    .city-time .period { font-size: 14px; font-weight: 300; margin-right: 2px; }
+    .toggle {
+      position: relative; width: 51px; height: 31px; border-radius: 999px;
+      background: #39393d; transition: background 0.22s ease; flex-shrink: 0;
+    }
+    .toggle::after {
+      content: ""; position: absolute; top: 2px; right: 2px;
+      width: 27px; height: 27px; border-radius: 50%; background: #fff;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.35); transition: transform 0.22s ease;
+    }
+    .toggle.on { background: var(--green); }
+    .toggle.on::after { transform: translateX(-20px); }
+    .del-btn {
+      background: var(--red); color: #fff; font-size: 13px; font-weight: 600;
+      padding: 6px 14px; border-radius: 999px; flex-shrink: 0;
+    }
+    .sw-wrap { display: flex; align-items: center; justify-content: center; padding: 54px 0 38px; }
+    .sw-display { font-size: 64px; font-weight: 200; line-height: 1; }
+    .controls {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 16px 22px;
+    }
+    .circle-btn {
+      width: 84px; height: 84px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px; font-weight: 500; position: relative;
+    }
+    .circle-btn::before {
+      content: ""; position: absolute; inset: 3px; border-radius: 50%;
+      border: 2px solid #000; pointer-events: none;
+    }
+    .circle-btn:active { transform: scale(0.95); }
+    .btn-green { background: rgba(48, 209, 88, 0.22); color: var(--green); }
+    .btn-red { background: rgba(255, 69, 58, 0.22); color: var(--red); }
+    .btn-amber { background: rgba(255, 159, 10, 0.22); color: var(--accent); }
+    .btn-gray { background: #333336; color: #fff; }
+    .btn-gray:disabled { opacity: 0.42; }
+    .lap-row {
+      display: flex; justify-content: space-between; padding: 12px 2px;
+      border-bottom: 0.5px solid var(--border); font-size: 15px;
+    }
+    .lap-fast { color: var(--green); }
+    .lap-slow { color: var(--red); }
+    .timer-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; text-align: center; }
+    .timer-grid label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+    .timer-grid input {
+      width: 100%; text-align: center; font-size: 32px; font-weight: 300;
+      color: var(--text); background: var(--bg); border: 1px solid var(--border);
+      border-radius: 14px; padding: 12px 4px;
+    }
+    .presets { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .ring-wrap {
+      position: relative; width: 260px; height: 260px;
+      margin: 10px auto 18px; display: flex; align-items: center; justify-content: center;
+    }
+    .ring-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+    .ring-center {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 8px;
+    }
+    .ring-time { font-size: 54px; font-weight: 200; line-height: 1; }
+    .ring-end { font-size: 13px; color: var(--muted); }
+    .empty { text-align: center; color: var(--muted); font-size: 14px; padding: 32px 0; }
+    .note { font-size: 12px; color: var(--muted); line-height: 1.6; margin-top: 14px; }
+    nav.tabbar {
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 480px;
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      background: rgba(20, 20, 22, 0.94);
+      -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+      border-top: 0.5px solid var(--border);
+      padding: 8px 6px calc(8px + var(--safe-bottom));
+      z-index: 20;
+    }
+    .tab {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      color: var(--muted); font-size: 11px; font-weight: 500;
+    }
+    .tab.active { color: var(--accent); }
+    .tab svg { width: 24px; height: 24px; }
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.65);
+      display: flex; align-items: flex-end; justify-content: center;
+    }
+    .sheet {
+      width: 100%; max-width: 480px; background: var(--surface);
+      border-radius: 24px 24px 0 0; border-top: 0.5px solid var(--border);
+      padding: 16px 18px calc(24px + var(--safe-bottom));
+      max-height: 88dvh; overflow-y: auto;
+    }
+    .sheet-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 14px;
+    }
+    .sheet-head h3 { margin: 0; font-size: 17px; font-weight: 600; }
+    .field-group { background: var(--bg); border-radius: 14px; overflow: hidden; margin-top: 12px; }
+    .field-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 14px; border-bottom: 0.5px solid var(--border); font-size: 15px;
+    }
+    .field-row:last-child { border-bottom: none; }
+    .field-row input[type="text"], .field-row select {
+      background: transparent; border: none; color: var(--text); font-size: 15px;
+      text-align: left; outline: none;
+    }
+    .time-input-box {
+      background: var(--bg); border-radius: 16px; padding: 14px;
+      display: flex; justify-content: center;
+    }
+    .time-input-box input[type="time"] {
+      background: transparent; border: none; color: var(--text);
+      font-size: 42px; font-weight: 200; outline: none; color-scheme: dark;
+    }
+    .days-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 8px; }
+    .day-chip {
+      padding: 10px 0; border-radius: 10px; font-size: 13px; font-weight: 600;
+      background: var(--bg); color: var(--muted); border: 0.5px solid var(--border);
+    }
+    .day-chip.on { background: var(--accent); color: #000; border-color: var(--accent); }
+    .danger-btn {
+      width: 100%; margin-top: 14px; padding: 14px; border-radius: 14px;
+      background: var(--bg); color: var(--red); font-size: 15px; font-weight: 600;
+    }
+    .search-input {
+      width: 100%; padding: 10px 14px; border-radius: 12px;
+      background: var(--bg); border: 0.5px solid var(--border); color: var(--text);
+      font-size: 15px; margin-bottom: 10px; outline: none;
+    }
+    .ring-overlay {
+      position: fixed; inset: 0; z-index: 80; background: rgba(0, 0, 0, 0.94);
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: calc(var(--safe-top) + 60px) 24px calc(var(--safe-bottom) + 46px);
+      text-align: center;
+    }
+    .ring-pulse {
+      width: 108px; height: 108px; border-radius: 50%;
+      background: rgba(255, 159, 10, 0.16); border: 2px solid var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      animation: pulse 0.9s ease-in-out infinite;
+    }
+    @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
+    .ring-actions { width: 100%; max-width: 320px; display: flex; flex-direction: column; gap: 12px; }
+    .cta-primary { width: 100%; padding: 16px; border-radius: 999px; background: var(--accent); color: #000; font-size: 17px; font-weight: 600; }
+    .cta-secondary { width: 100%; padding: 15px; border-radius: 999px; background: var(--surface-2); color: #fff; font-size: 16px; font-weight: 500; }
+    .guide-step {
+      display: flex; align-items: flex-start; gap: 10px; padding: 10px 0;
+      border-bottom: 0.5px solid var(--border); font-size: 14px; line-height: 1.5;
+    }
+    .guide-step:last-child { border-bottom: none; }
+    .step-num {
+      width: 24px; height: 24px; border-radius: 50%; background: var(--accent);
+      color: #000; font-size: 13px; font-weight: 700; flex-shrink: 0;
+      display: flex; align-items: center; justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <main>
+      <!-- Install Banner (only shown in browser, hidden when installed on Home Screen) -->
+      <div id="install-banner" class="install-banner hidden">
+        <div>
+          <strong>ثبّت التطبيق على الآيفون</strong>
+          <span>أضفه إلى الشاشة الرئيسية ليظهر كأيقونة تطبيق حقيقي</span>
+        </div>
+        <button id="open-install-guide" class="pill-btn active">طريقة التثبيت</button>
+      </div>
+
+      <!-- TAB 1: WORLD CLOCK -->
+      <section id="view-world" class="hidden">
+        <div class="topbar">
+          <button id="wc-edit-btn" class="link-btn">تحرير</button>
+          <div class="topbar-actions">
+            <button id="wc-mode-btn" class="pill-btn muted">رقمي / عقارب</button>
+            <button id="wc-add-btn" class="icon-btn" aria-label="إضافة مدينة">+</button>
+          </div>
+        </div>
+        <h1>الساعة العالمية</h1>
+        <div id="wc-list" class="list"></div>
+        <div id="wc-empty" class="empty hidden">لا توجد مدن. اضغط + لإضافة مدينة.</div>
+      </section>
+
+      <!-- TAB 2: ALARM -->
+      <section id="view-alarm">
+        <div class="topbar">
+          <button id="alarm-edit-btn" class="link-btn">تحرير</button>
+          <div class="topbar-actions">
+            <button id="wakelock-btn" class="pill-btn muted">إبقاء الشاشة</button>
+            <button id="alarm-test-btn" class="pill-btn">تجربة الرنين</button>
+            <button id="alarm-add-btn" class="icon-btn" aria-label="إضافة منبه">+</button>
+          </div>
+        </div>
+        <h1>المنبه</h1>
+        <div class="card next-banner">
+          <div>
+            <div class="label">المنبه القادم</div>
+            <div id="next-alarm-text" class="value">—</div>
+          </div>
+          <div id="current-live-clock" class="live num-ltr">--:--</div>
+        </div>
+        <h2>منبهاتي</h2>
+        <div id="alarm-list" class="list"></div>
+        <div id="alarm-empty" class="empty hidden">لا توجد منبهات. اضغط + لإضافة منبه جديد.</div>
+        <p class="note">ملاحظة مهمّة للآيفون: لإصدار صوت المنبه من تطبيق الويب (PWA)، يُفضّل إبقاء التطبيق مفتوحاً (استخدم زر <strong>إبقاء الشاشة</strong> بوضع السرير) وإلغاء وضع الصامت.</p>
+      </section>
+
+      <!-- TAB 3: STOPWATCH -->
+      <section id="view-stopwatch" class="hidden">
+        <h1>ساعة الإيقاف</h1>
+        <div class="sw-wrap">
+          <div id="sw-display" class="sw-display num-ltr">00:00.00</div>
+        </div>
+        <div class="controls">
+          <button id="sw-lap-btn" class="circle-btn btn-gray" disabled>لفة</button>
+          <button id="sw-start-btn" class="circle-btn btn-green">بدء</button>
+        </div>
+        <div id="sw-laps" style="border-top: 0.5px solid var(--border);"></div>
+      </section>
+
+      <!-- TAB 4: TIMER -->
+      <section id="view-timer" class="hidden">
+        <h1>المؤقت</h1>
+        <div id="timer-setup">
+          <div class="card">
+            <div class="timer-grid">
+              <div><label for="tm-hours">ساعات</label><input id="tm-hours" type="number" min="0" max="23" value="0" /></div>
+              <div><label for="tm-mins">دقائق</label><input id="tm-mins" type="number" min="0" max="59" value="5" /></div>
+              <div><label for="tm-secs">ثوانٍ</label><input id="tm-secs" type="number" min="0" max="59" value="0" /></div>
+            </div>
+          </div>
+          <div class="presets">
+            <button data-preset="60" class="pill-btn muted">1 د</button>
+            <button data-preset="180" class="pill-btn muted">3 د</button>
+            <button data-preset="300" class="pill-btn muted">5 د</button>
+            <button data-preset="600" class="pill-btn muted">10 د</button>
+            <button data-preset="900" class="pill-btn muted">15 د</button>
+            <button data-preset="1800" class="pill-btn muted">30 د</button>
+            <button data-preset="3600" class="pill-btn muted">ساعة</button>
+          </div>
+          <div class="field-group" style="margin-top: 16px;">
+            <div class="field-row">
+              <span>عند الانتهاء</span>
+              <select id="tm-sound">
+                <option value="radar">رادار</option>
+                <option value="gentle">ناعم</option>
+                <option value="bell">جرس صباحي</option>
+                <option value="classic">كلاسيكي</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div id="timer-running" class="hidden">
+          <div class="ring-wrap">
+            <svg viewBox="0 0 240 240">
+              <circle cx="120" cy="120" r="106" fill="none" stroke="#2c2c2e" stroke-width="9"/>
+              <circle id="tm-progress" cx="120" cy="120" r="106" fill="none" stroke="#ff9f0a" stroke-width="9" stroke-linecap="round" stroke-dasharray="666.02" stroke-dashoffset="0"/>
+            </svg>
+            <div class="ring-center">
+              <div id="tm-remaining" class="ring-time num-ltr">05:00</div>
+              <div id="tm-end-time" class="ring-end num-ltr">--:--</div>
+            </div>
+          </div>
+        </div>
+        <div class="controls" style="margin-top: 18px;">
+          <button id="tm-cancel-btn" class="circle-btn btn-gray" disabled>إلغاء</button>
+          <button id="tm-start-btn" class="circle-btn btn-green">بدء</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Bar -->
+    <nav class="tabbar">
+      <button data-tab="world" class="tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+        <span>العالمية</span>
+      </button>
+      <button data-tab="alarm" class="tab active">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M5.5 3.2 2.2 6.5l1.4 1.4 3.3-3.3L5.5 3.2Zm13 0-1.4 1.4 3.3 3.3 1.4-1.4-3.3-3.3ZM12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm1 8.4-3.2 1.9-1-1.7 2.2-1.3V8h2v5.4Z"/></svg>
+        <span>المنبه</span>
+      </button>
+      <button data-tab="stopwatch" class="tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 2h6M12 2v3M12 13l3.5-3.5" stroke-linecap="round"/><circle cx="12" cy="13.5" r="7.5"/></svg>
+        <span>الإيقاف</span>
+      </button>
+      <button data-tab="timer" class="tab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 6v6l4 2" stroke-linecap="round"/><path d="M12 3a9 9 0 1 0 9 9" stroke-linecap="round"/><path d="M19 5l2 2" stroke-linecap="round"/></svg>
+        <span>المؤقت</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Alarm Modal -->
+  <div id="alarm-modal" class="modal-backdrop hidden">
+    <div class="sheet">
+      <div class="sheet-head">
+        <button id="am-cancel" class="link-btn">إلغاء</button>
+        <h3 id="am-title">إضافة منبه</h3>
+        <button id="am-save" class="link-btn" style="font-weight: 700;">حفظ</button>
+      </div>
+      <div class="time-input-box"><input id="am-time" type="time" value="07:00" /></div>
+      <div class="field-group">
+        <div class="field-row">
+          <label for="am-label">العنوان</label>
+          <input id="am-label" type="text" placeholder="منبه" maxlength="32" />
+        </div>
+        <div class="field-row">
+          <label for="am-sound">النغمة</label>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <select id="am-sound">
+              <option value="radar">رادار</option>
+              <option value="gentle">ناعم</option>
+              <option value="bell">جرس صباحي</option>
+              <option value="classic">كلاسيكي</option>
+            </select>
+            <button id="am-preview-sound" class="pill-btn" type="button">معاينة</button>
+          </div>
+        </div>
+        <div class="field-row">
+          <span>غفوة (9 دقائق)</span>
+          <button id="am-snooze" type="button" class="toggle on" aria-label="تفعيل الغفوة"></button>
+        </div>
+      </div>
+      <div style="margin-top: 14px; font-size: 13px; color: var(--muted);">التكرار</div>
+      <div id="am-days" class="days-grid"></div>
+      <button id="am-delete" type="button" class="danger-btn hidden">حذف المنبه</button>
+    </div>
+  </div>
+
+  <!-- City Modal -->
+  <div id="city-modal" class="modal-backdrop hidden">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3>اختر مدينة</h3>
+        <button id="cm-close" class="link-btn">إغلاق</button>
+      </div>
+      <input id="cm-search" type="text" class="search-input" placeholder="ابحث عن مدينة..." />
+      <div id="cm-list" class="list"></div>
+    </div>
+  </div>
+
+  <!-- iOS Install Guide Modal -->
+  <div id="install-modal" class="modal-backdrop hidden">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h3>تثبيت التطبيق على الآيفون</h3>
+        <button id="im-close" class="link-btn">تم</button>
+      </div>
+      <div class="guide-step"><div class="step-num">1</div><div>افتح هذا الرابط في متصفح <strong>Safari</strong> على الآيفون.</div></div>
+      <div class="guide-step"><div class="step-num">2</div><div>اضغط على زر <strong>المشاركة</strong> (المربع الذي يخرج منه سهم للأعلى) في شريط المتصفح بالأسفل.</div></div>
+      <div class="guide-step"><div class="step-num">3</div><div>مرّر للأسفل واختر <strong>إضافة إلى الشاشة الرئيسية</strong> (Add to Home Screen).</div></div>
+      <div class="guide-step"><div class="step-num">4</div><div>اضغط <strong>إضافة</strong> — سيظهر التطبيق بأيقونة الساعة العربية على شاشتك الرئيسية ويعمل بدون إنترنت!</div></div>
+    </div>
+  </div>
+
+  <!-- Ring Overlay -->
+  <div id="ring-overlay" class="ring-overlay hidden">
+    <div>
+      <div id="ring-kind" style="color:var(--accent);font-size:15px;font-weight:600;">المنبه</div>
+      <div id="ring-time" class="num-ltr" style="font-size:64px;font-weight:200;margin-top:8px;">07:00</div>
+      <div id="ring-label" style="font-size:22px;font-weight:500;margin-top:6px;">الاستيقاظ</div>
+    </div>
+    <div class="ring-pulse">
+      <svg style="width:52px;height:52px;color:var(--accent);" viewBox="0 0 24 24" fill="currentColor">
+        <path d="M5.5 3.2 2.2 6.5l1.4 1.4 3.3-3.3L5.5 3.2Zm13 0-1.4 1.4 3.3 3.3 1.4-1.4-3.3-3.3ZM12 5a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm1 8.4-3.2 1.9-1-1.7 2.2-1.3V8h2v5.4Z"/>
+      </svg>
+    </div>
+    <div class="ring-actions">
+      <button id="ring-snooze" class="cta-primary">غفوة (9 دقائق)</button>
+      <button id="ring-stop" class="cta-secondary">إيقاف</button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      // Service worker for offline PWA support
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+
+      // Show install banner only when NOT already launched as standalone app
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      if (!isStandalone) {
+        document.getElementById('install-banner').classList.remove('hidden');
+      }
+      document.getElementById('open-install-guide').addEventListener('click', () => {
+        document.getElementById('install-modal').classList.remove('hidden');
+      });
+      document.getElementById('im-close').addEventListener('click', () => {
+        document.getElementById('install-modal').classList.add('hidden');
+      });
+
+      // Wake Lock (keep screen awake as bedside clock)
+      let wakeLock = null;
+      const wlBtn = document.getElementById('wakelock-btn');
+      wlBtn.addEventListener('click', async () => {
+        if (!('wakeLock' in navigator)) {
+          alert('خاصية إبقاء الشاشة غير مدعومة في هذا المتصفح.');
+          return;
+        }
+        try {
+          if (wakeLock) {
+            await wakeLock.release();
+            wakeLock = null;
+            wlBtn.classList.remove('active');
+            wlBtn.textContent = 'إبقاء الشاشة';
+          } else {
+            wakeLock = await navigator.wakeLock.request('screen');
+            wlBtn.classList.add('active');
+            wlBtn.textContent = 'الشاشة مفعّلة';
+            wakeLock.addEventListener('release', () => {
+              wakeLock = null;
+              wlBtn.classList.remove('active');
+              wlBtn.textContent = 'إبقاء الشاشة';
+            });
+          }
+        } catch {}
+      });
+
+      const DAYS = [
+        { id: 6, short: 'س', full: 'السبت' },
+        { id: 0, short: 'ح', full: 'الأحد' },
+        { id: 1, short: 'ن', full: 'الاثنين' },
+        { id: 2, short: 'ث', full: 'الثلاثاء' },
+        { id: 3, short: 'ر', full: 'الأربعاء' },
+        { id: 4, short: 'خ', full: 'الخميس' },
+        { id: 5, short: 'ج', full: 'الجمعة' }
+      ];
+
+      const ALL_CITIES = [
+        { id: 'riyadh', name: 'الرياض', tz: 'Asia/Riyadh' },
+        { id: 'makkah', name: 'مكة المكرمة', tz: 'Asia/Riyadh' },
+        { id: 'jeddah', name: 'جدة', tz: 'Asia/Riyadh' },
+        { id: 'dubai', name: 'دبي', tz: 'Asia/Dubai' },
+        { id: 'kuwait', name: 'الكويت', tz: 'Asia/Kuwait' },
+        { id: 'doha', name: 'الدوحة', tz: 'Asia/Qatar' },
+        { id: 'cairo', name: 'القاهرة', tz: 'Africa/Cairo' },
+        { id: 'amman', name: 'عمّان', tz: 'Asia/Amman' },
+        { id: 'istanbul', name: 'إسطنبول', tz: 'Europe/Istanbul' },
+        { id: 'london', name: 'لندن', tz: 'Europe/London' },
+        { id: 'paris', name: 'باريس', tz: 'Europe/Paris' },
+        { id: 'newyork', name: 'نيويورك', tz: 'America/New_York' },
+        { id: 'tokyo', name: 'طوكيو', tz: 'Asia/Tokyo' }
+      ];
+
+      const load = (k, fb) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch { return fb; } };
+      const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+
+      let alarms = load('pwa_alarms_v1', [
+        { id: 'a1', time: '05:15', label: 'صلاة الفجر', days: [0,1,2,3,4,5,6], enabled: true, snooze: true, sound: 'bell' },
+        { id: 'a2', time: '07:00', label: 'العمل / الدوام', days: [0,1,2,3,4], enabled: true, snooze: true, sound: 'radar' },
+        { id: 'a3', time: '17:30', label: 'النادي الرياضي', days: [6,1,3], enabled: false, snooze: false, sound: 'gentle' }
+      ]);
+      let cities = load('pwa_cities_v1', ['riyadh', 'makkah', 'dubai', 'cairo', 'london']);
+      let activeTab = 'alarm';
+      let alarmEdit = false, wcEdit = false, wcAnalog = false;
+      let editingId = null, draftDays = [], draftSnooze = true, lastMin = '';
+
+      // Audio synthesizer
+      let audioCtx = null, ringLoop = null, activeRing = null;
+      const ensureAudio = () => {
+        if (!audioCtx) {
+          const C = window.AudioContext || window.webkitAudioContext;
+          if (C) audioCtx = new C();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+        return audioCtx;
+      };
+      const playBurst = (style = 'radar') => {
+        const ctx = ensureAudio();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const map = {
+          radar:   { freqs: [880, 1175, 880, 1175], dur: 0.11, gap: 0.14, type: 'triangle', gain: 0.22 },
+          gentle:  { freqs: [523.25, 659.25, 783.99], dur: 0.28, gap: 0.26, type: 'sine', gain: 0.2 },
+          bell:    { freqs: [1046.5, 1318.5, 1046.5], dur: 0.32, gap: 0.3, type: 'sine', gain: 0.24 },
+          classic: { freqs: [988, 0, 988, 0, 988], dur: 0.09, gap: 0.11, type: 'square', gain: 0.11 }
+        };
+        const p = map[style] || map.radar;
+        p.freqs.forEach((f, i) => {
+          if (!f) return;
+          const osc = ctx.createOscillator(), gain = ctx.createGain();
+          osc.type = p.type;
+          osc.frequency.setValueAtTime(f, now + i * p.gap);
+          gain.gain.setValueAtTime(0.001, now + i * p.gap);
+          gain.gain.exponentialRampToValueAtTime(p.gain, now + i * p.gap + 0.02);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + i * p.gap + p.dur);
+          osc.connect(gain); gain.connect(ctx.destination);
+          osc.start(now + i * p.gap); osc.stop(now + i * p.gap + p.dur + 0.04);
+        });
+      };
+
+      const fmt12 = (hhmm) => {
+        const [hS, mS] = hhmm.split(':');
+        let h = parseInt(hS, 10);
+        const period = h >= 12 ? 'م' : 'ص';
+        h = h % 12 || 12;
+        return { time: `${String(h).padStart(2,'0')}:${mS}`, period };
+      };
+      const fmtRepeat = (days) => {
+        if (!days || !days.length) return 'مرة واحدة';
+        if (days.length === 7) return 'كل يوم';
+        const s = [...days].sort().join(',');
+        if (s === '0,1,2,3,4') return 'أيام العمل';
+        if (s === '5,6') return 'عطلة نهاية الأسبوع';
+        return DAYS.filter(d => days.includes(d.id)).map(d => d.full).join('، ');
+      };
+      const esc = (s) => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+      // Tabs
+      document.querySelectorAll('.tab').forEach(btn => {
+        btn.addEventListener('click', () => {
+          activeTab = btn.dataset.tab;
+          ['world','alarm','stopwatch','timer'].forEach(t => document.getElementById(`view-${t}`).classList.toggle('hidden', t !== activeTab));
+          document.querySelectorAll('.tab').forEach(b => b.classList.toggle('active', b.dataset.tab === activeTab));
+          if (activeTab === 'world') renderWorld();
+        });
+      });
+
+      function tick() {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2,'0');
+        const mm = String(now.getMinutes()).padStart(2,'0');
+        const ss = String(now.getSeconds()).padStart(2,'0');
+        const f = fmt12(`${hh}:${mm}`);
+        document.getElementById('current-live-clock').textContent = `${f.time}:${ss} ${f.period}`;
+
+        const key = `${now.toDateString()} ${hh}:${mm}`;
+        if (key !== lastMin) {
+          const hit = alarms.find(a => a.enabled && a.time === `${hh}:${mm}` && (!a.days.length || a.days.includes(now.getDay())));
+          if (hit) {
+            lastMin = key;
+            if (!hit.days.length) { hit.enabled = false; save('pwa_alarms_v1', alarms); renderAlarms(); }
+            showRing({ kind: 'alarm', time: `${f.time} ${f.period}`, label: hit.label || 'منبه', sound: hit.sound, snooze: hit.snooze });
+          }
+        }
+        updateNext(now);
+        if (activeTab === 'world') renderWorld();
+      }
+
+      function updateNext(now = new Date()) {
+        let best = null, bestA = null;
+        alarms.filter(a => a.enabled).forEach(a => {
+          const [h, m] = a.time.split(':').map(Number);
+          for (let i = 0; i < 8; i++) {
+            const d = new Date(now);
+            d.setDate(now.getDate() + i);
+            d.setHours(h, m, 0, 0);
+            if (d <= now) continue;
+            if (!a.days.length || a.days.includes(d.getDay())) {
+              if (!best || d < best) { best = d; bestA = a; }
+              break;
+            }
+          }
+        });
+        const el = document.getElementById('next-alarm-text');
+        if (!best) { el.textContent = 'لا يوجد منبه مفعّل'; return; }
+        const f = fmt12(bestA.time);
+        const mins = Math.max(1, Math.ceil((best - now) / 60000));
+        const h = Math.floor(mins / 60), m = mins % 60;
+        const rem = h === 0 ? `بعد ${m} د` : (m === 0 ? `بعد ${h} س` : `بعد ${h} س و ${m} د`);
+        el.textContent = `${bestA.label || 'منبه'} • ${f.time} ${f.period} (${rem})`;
+      }
+
+      function renderAlarms() {
+        const list = document.getElementById('alarm-list'), empty = document.getElementById('alarm-empty');
+        list.innerHTML = '';
+        if (!alarms.length) { empty.classList.remove('hidden'); updateNext(); return; }
+        empty.classList.add('hidden');
+        [...alarms].sort((a, b) => a.time.localeCompare(b.time)).forEach(a => {
+          const { time, period } = fmt12(a.time);
+          const row = document.createElement('div'); row.className = 'row';
+          const main = document.createElement('div');
+          main.className = `row-main ${a.enabled ? '' : 'dim'}`;
+          main.innerHTML = `<div class="time-lg"><span class="digits num-ltr">${time}</span><span class="period">${period}</span></div><div class="row-sub">${esc(a.label || 'منبه')}${a.days.length ? '، ' + fmtRepeat(a.days) : ''}</div>`;
+          main.addEventListener('click', () => openModal(a));
+          row.appendChild(main);
+          if (alarmEdit) {
+            const del = document.createElement('button'); del.className = 'del-btn'; del.textContent = 'حذف';
+            del.addEventListener('click', () => { alarms = alarms.filter(x => x.id !== a.id); save('pwa_alarms_v1', alarms); renderAlarms(); });
+            row.appendChild(del);
+          } else {
+            const tg = document.createElement('button'); tg.className = `toggle ${a.enabled ? 'on' : ''}`;
+            tg.addEventListener('click', () => { ensureAudio(); a.enabled = !a.enabled; save('pwa_alarms_v1', alarms); renderAlarms(); });
+            row.appendChild(tg);
+          }
+          list.appendChild(row);
+        });
+        updateNext();
+      }
+
+      document.getElementById('alarm-edit-btn').addEventListener('click', e => { alarmEdit = !alarmEdit; e.target.textContent = alarmEdit ? 'تم' : 'تحرير'; renderAlarms(); });
+      document.getElementById('alarm-add-btn').addEventListener('click', () => openModal(null));
+      document.getElementById('alarm-test-btn').addEventListener('click', () => {
+        ensureAudio();
+        const now = new Date();
+        const f = fmt12(`${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`);
+        showRing({ kind: 'alarm', time: `${f.time} ${f.period}`, label: 'تجربة المنبه', sound: 'radar', snooze: true });
+      });
+
+      function openModal(a) {
+        ensureAudio();
+        editingId = a ? a.id : null;
+        document.getElementById('am-title').textContent = a ? 'تحرير المنبه' : 'إضافة منبه';
+        document.getElementById('am-time').value = a ? a.time : '07:00';
+        document.getElementById('am-label').value = a ? a.label : '';
+        document.getElementById('am-sound').value = a ? (a.sound || 'radar') : 'radar';
+        draftDays = a ? [...a.days] : [];
+        draftSnooze = a ? a.snooze : true;
+        document.getElementById('am-snooze').classList.toggle('on', draftSnooze);
+        renderDayChips();
+        document.getElementById('am-delete').classList.toggle('hidden', !a);
+        document.getElementById('alarm-modal').classList.remove('hidden');
+      }
+      function renderDayChips() {
+        const box = document.getElementById('am-days'); box.innerHTML = '';
+        DAYS.forEach(d => {
+          const b = document.createElement('button'); b.type = 'button';
+          b.className = `day-chip ${draftDays.includes(d.id) ? 'on' : ''}`;
+          b.textContent = d.short;
+          b.addEventListener('click', () => {
+            draftDays = draftDays.includes(d.id) ? draftDays.filter(x => x !== d.id) : [...draftDays, d.id];
+            renderDayChips();
+          });
+          box.appendChild(b);
+        });
+      }
+      document.getElementById('am-snooze').addEventListener('click', e => { draftSnooze = !draftSnooze; e.target.classList.toggle('on', draftSnooze); });
+      document.getElementById('am-preview-sound').addEventListener('click', () => playBurst(document.getElementById('am-sound').value));
+      document.getElementById('am-cancel').addEventListener('click', () => document.getElementById('alarm-modal').classList.add('hidden'));
+      document.getElementById('am-save').addEventListener('click', () => {
+        const time = document.getElementById('am-time').value || '07:00';
+        const label = document.getElementById('am-label').value.trim() || 'منبه';
+        const sound = document.getElementById('am-sound').value;
+        if (editingId) {
+          const it = alarms.find(x => x.id === editingId);
+          if (it) Object.assign(it, { time, label, sound, days: [...draftDays], snooze: draftSnooze, enabled: true });
+        } else {
+          alarms.push({ id: 'a_' + Date.now(), time, label, sound, days: [...draftDays], snooze: draftSnooze, enabled: true });
+        }
+        save('pwa_alarms_v1', alarms);
+        document.getElementById('alarm-modal').classList.add('hidden');
+        renderAlarms();
+      });
+      document.getElementById('am-delete').addEventListener('click', () => {
+        alarms = alarms.filter(x => x.id !== editingId);
+        save('pwa_alarms_v1', alarms);
+        document.getElementById('alarm-modal').classList.add('hidden');
+        renderAlarms();
+      });
+
+      function showRing(ctx) {
+        activeRing = ctx;
+        document.getElementById('ring-kind').textContent = ctx.kind === 'timer' ? 'المؤقت' : 'المنبه';
+        document.getElementById('ring-time').textContent = ctx.time;
+        document.getElementById('ring-label').textContent = ctx.label;
+        document.getElementById('ring-snooze').classList.toggle('hidden', ctx.snooze === false);
+        document.getElementById('ring-overlay').classList.remove('hidden');
+        if (navigator.vibrate) navigator.vibrate([400, 200, 400]);
+        clearInterval(ringLoop);
+        playBurst(ctx.sound);
+        ringLoop = setInterval(() => { playBurst(ctx.sound); if (navigator.vibrate) navigator.vibrate([400, 200, 400]); }, 1500);
+      }
+      document.getElementById('ring-stop').addEventListener('click', () => {
+        clearInterval(ringLoop); document.getElementById('ring-overlay').classList.add('hidden'); activeRing = null;
+      });
+      document.getElementById('ring-snooze').addEventListener('click', () => {
+        clearInterval(ringLoop); document.getElementById('ring-overlay').classList.add('hidden');
+        if (activeRing && activeRing.kind === 'alarm') {
+          const d = new Date(Date.now() + 9 * 60000);
+          alarms.push({ id: 'snz_' + Date.now(), time: `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`, label: `${activeRing.label} (غفوة)`, sound: activeRing.sound, days: [], snooze: true, enabled: true });
+          save('pwa_alarms_v1', alarms); renderAlarms();
+        }
+        activeRing = null;
+      });
+
+      // World clock
+      function cityInfo(tz, now = new Date()) {
+        const parts = new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false, day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(now);
+        const m = {}; parts.forEach(p => m[p.type] = p.value);
+        const h24 = parseInt(m.hour, 10) % 24, min = parseInt(m.minute, 10), sec = parseInt(m.second, 10);
+        const localDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const cDay = new Date(+m.year, +m.month - 1, +m.day);
+        const dayDiff = Math.round((cDay - localDay) / 86400000);
+        const hDiff = Math.round((new Date(+m.year, +m.month - 1, +m.day, h24, min) - new Date(now.getFullYear(), now.getMonth(), now.getDate(), now.getHours(), now.getMinutes())) / 3600000);
+        const dayLbl = dayDiff === 0 ? 'اليوم' : (dayDiff > 0 ? 'غداً' : 'أمس');
+        const diffLbl = hDiff === 0 ? 'نفس التوقيت' : (hDiff > 0 ? `+${hDiff} س` : `${hDiff} س`);
+        return { h24, min, sec, period: h24 >= 12 ? 'م' : 'ص', time12: `${String(h24 % 12 || 12).padStart(2,'0')}:${String(min).padStart(2,'0')}`, meta: `${dayLbl}، ${diffLbl}`, isDay: h24 >= 6 && h24 < 18 };
+      }
+      function dialSvg(info) {
+        const hA = ((info.h24 % 12) + info.min / 60) * 30, mA = (info.min + info.sec / 60) * 6, sA = info.sec * 6;
+        const bg = info.isDay ? '#f2f2f7' : '#1c1c1e', fg = info.isDay ? '#000' : '#fff';
+        return `<svg viewBox="0 0 64 64" width="54" height="54"><circle cx="32" cy="32" r="29" fill="${bg}" stroke="#38383a" stroke-width="1.5"/><line x1="32" y1="32" x2="32" y2="17" stroke="${fg}" stroke-width="2.6" stroke-linecap="round" transform="rotate(${hA} 32 32)"/><line x1="32" y1="32" x2="32" y2="10" stroke="${fg}" stroke-width="1.8" stroke-linecap="round" transform="rotate(${mA} 32 32)"/><line x1="32" y1="32" x2="32" y2="8" stroke="#ff9f0a" stroke-width="1.2" stroke-linecap="round" transform="rotate(${sA} 32 32)"/><circle cx="32" cy="32" r="2.2" fill="#ff9f0a"/></svg>`;
+      }
+      function renderWorld() {
+        const list = document.getElementById('wc-list'), empty = document.getElementById('wc-empty');
+        list.innerHTML = '';
+        if (!cities.length) { empty.classList.remove('hidden'); return; }
+        empty.classList.add('hidden');
+        const now = new Date();
+        cities.forEach(cid => {
+          const c = ALL_CITIES.find(x => x.id === cid); if (!c) return;
+          const info = cityInfo(c.tz, now);
+          const row = document.createElement('div'); row.className = 'row';
+          row.innerHTML = `<div class="row-main"><div class="city-meta">${info.meta}</div><div class="city-name">${c.name}</div></div><div class="city-time">${wcAnalog ? dialSvg(info) : `<span class="digits num-ltr">${info.time12}</span><span class="period">${info.period}</span>`}</div>`;
+          if (wcEdit) {
+            const del = document.createElement('button'); del.className = 'del-btn'; del.textContent = 'حذف';
+            del.addEventListener('click', () => { cities = cities.filter(x => x !== cid); save('pwa_cities_v1', cities); renderWorld(); });
+            row.appendChild(del);
+          }
+          list.appendChild(row);
+        });
+      }
+      document.getElementById('wc-edit-btn').addEventListener('click', e => { wcEdit = !wcEdit; e.target.textContent = wcEdit ? 'تم' : 'تحرير'; renderWorld(); });
+      document.getElementById('wc-mode-btn').addEventListener('click', () => { wcAnalog = !wcAnalog; renderWorld(); });
+      document.getElementById('wc-add-btn').addEventListener('click', () => { document.getElementById('cm-search').value = ''; renderCityPicker(''); document.getElementById('city-modal').classList.remove('hidden'); });
+      document.getElementById('cm-close').addEventListener('click', () => document.getElementById('city-modal').classList.add('hidden'));
+      document.getElementById('cm-search').addEventListener('input', e => renderCityPicker(e.target.value));
+      function renderCityPicker(q) {
+        const box = document.getElementById('cm-list'); box.innerHTML = '';
+        ALL_CITIES.filter(c => c.name.includes(q.trim()) || c.tz.toLowerCase().includes(q.trim().toLowerCase())).forEach(c => {
+          const added = cities.includes(c.id);
+          const btn = document.createElement('button'); btn.className = 'row'; btn.style.width = '100%'; btn.disabled = added;
+          btn.innerHTML = `<span style="font-size:16px;color:${added ? 'var(--muted)' : 'var(--text)'}">${c.name}</span><span style="font-size:12px;color:var(--muted)">${added ? 'مضافة' : c.tz.split('/')[1].replace('_',' ')}</span>`;
+          btn.addEventListener('click', () => { if (!cities.includes(c.id)) { cities.push(c.id); save('pwa_cities_v1', cities); renderWorld(); } document.getElementById('city-modal').classList.add('hidden'); });
+          box.appendChild(btn);
+        });
+      }
+
+      // Stopwatch
+      let swRun = false, swEl = 0, swStart = 0, swLapStart = 0, swLaps = [], swRaf = null;
+      const fmtSW = ms => { const cs = Math.floor(ms/10), s = Math.floor(cs/100); return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}.${String(cs%100).padStart(2,'0')}`; };
+      const drawSW = () => {
+        const cur = swRun ? swEl + (performance.now() - swStart) : swEl;
+        document.getElementById('sw-display').textContent = fmtSW(cur);
+        if (swRun) swRaf = requestAnimationFrame(drawSW);
+      };
+      const drawLaps = () => {
+        const box = document.getElementById('sw-laps'); box.innerHTML = '';
+        const durs = swLaps.map(l => l.d), fast = swLaps.length >= 2 ? Math.min(...durs) : null, slow = swLaps.length >= 2 ? Math.max(...durs) : null;
+        [...swLaps].reverse().forEach((l, i) => {
+          const cls = fast !== null && fast !== slow ? (l.d === fast ? 'lap-fast' : (l.d === slow ? 'lap-slow' : '')) : '';
+          const div = document.createElement('div'); div.className = `lap-row ${cls}`;
+          div.innerHTML = `<span>لفة ${swLaps.length - i}</span><span class="num-ltr">${fmtSW(l.d)}</span>`;
+          box.appendChild(div);
+        });
+      };
+      document.getElementById('sw-start-btn').addEventListener('click', () => {
+        const sb = document.getElementById('sw-start-btn'), lb = document.getElementById('sw-lap-btn');
+        if (!swRun) {
+          swRun = true; swStart = performance.now();
+          sb.textContent = 'إيقاف'; sb.className = 'circle-btn btn-red'; lb.textContent = 'لفة'; lb.disabled = false;
+          swRaf = requestAnimationFrame(drawSW);
+        } else {
+          swRun = false; swEl += performance.now() - swStart; cancelAnimationFrame(swRaf);
+          sb.textContent = 'بدء'; sb.className = 'circle-btn btn-green'; lb.textContent = 'إعادة'; drawSW();
+        }
+      });
+      document.getElementById('sw-lap-btn').addEventListener('click', () => {
+        if (swRun) { const t = swEl + (performance.now() - swStart); swLaps.push({ d: t - swLapStart }); swLapStart = t; drawLaps(); }
+        else { swEl = swLapStart = 0; swLaps = []; document.getElementById('sw-lap-btn').textContent = 'لفة'; document.getElementById('sw-lap-btn').disabled = true; drawLaps(); drawSW(); }
+      });
+
+      // Timer
+      const CIRC = 2 * Math.PI * 106;
+      let tmTotal = 0, tmRem = 0, tmEnd = 0, tmRun = false, tmPaused = false, tmInt = null;
+      document.querySelectorAll('[data-preset]').forEach(b => b.addEventListener('click', () => {
+        const s = +b.dataset.preset;
+        document.getElementById('tm-hours').value = Math.floor(s/3600);
+        document.getElementById('tm-mins').value = Math.floor((s%3600)/60);
+        document.getElementById('tm-secs').value = s%60;
+      }));
+      const fmtTM = ms => {
+        const t = Math.max(0, Math.ceil(ms/1000)), h = Math.floor(t/3600), m = Math.floor((t%3600)/60), s = t%60;
+        return h > 0 ? `${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
+      };
+      const resetTM = () => {
+        clearInterval(tmInt); tmRun = tmPaused = false;
+        document.getElementById('timer-setup').classList.remove('hidden');
+        document.getElementById('timer-running').classList.add('hidden');
+        const sb = document.getElementById('tm-start-btn'); sb.textContent = 'بدء'; sb.className = 'circle-btn btn-green';
+        document.getElementById('tm-cancel-btn').disabled = true;
+      };
+      const updTM = () => {
+        const r = tmRun ? Math.max(0, tmEnd - Date.now()) : tmRem;
+        document.getElementById('tm-remaining').textContent = fmtTM(r);
+        document.getElementById('tm-progress').setAttribute('stroke-dashoffset', String(CIRC * (1 - (tmTotal ? r/(tmTotal*1000) : 0))));
+        if (tmRun && r <= 0) { resetTM(); showRing({ kind: 'timer', time: '00:00', label: 'انتهى وقت المؤقت', sound: document.getElementById('tm-sound').value, snooze: false }); }
+      };
+      document.getElementById('tm-start-btn').addEventListener('click', () => {
+        ensureAudio();
+        const sb = document.getElementById('tm-start-btn'), cb = document.getElementById('tm-cancel-btn');
+        if (!tmRun && !tmPaused) {
+          const total = (+document.getElementById('tm-hours').value||0)*3600 + (+document.getElementById('tm-mins').value||0)*60 + (+document.getElementById('tm-secs').value||0);
+          if (total <= 0) return;
+          tmTotal = total; tmRem = total*1000; tmEnd = Date.now() + tmRem; tmRun = true;
+          const ed = new Date(tmEnd); const f = fmt12(`${String(ed.getHours()).padStart(2,'0')}:${String(ed.getMinutes()).padStart(2,'0')}`);
+          document.getElementById('tm-end-time').textContent = `🔔 ${f.time} ${f.period}`;
+          document.getElementById('timer-setup').classList.add('hidden');
+          document.getElementById('timer-running').classList.remove('hidden');
+          sb.textContent = 'إيقاف'; sb.className = 'circle-btn btn-amber'; cb.disabled = false;
+          updTM(); tmInt = setInterval(updTM, 100);
+        } else if (tmRun) {
+          tmRun = false; tmPaused = true; tmRem = Math.max(0, tmEnd - Date.now()); clearInterval(tmInt);
+          sb.textContent = 'استئناف'; sb.className = 'circle-btn btn-green'; updTM();
+        } else {
+          tmRun = true; tmPaused = false; tmEnd = Date.now() + tmRem;
+          const ed = new Date(tmEnd); const f = fmt12(`${String(ed.getHours()).padStart(2,'0')}:${String(ed.getMinutes()).padStart(2,'0')}`);
+          document.getElementById('tm-end-time').textContent = `🔔 ${f.time} ${f.period}`;
+          sb.textContent = 'إيقاف'; sb.className = 'circle-btn btn-amber'; tmInt = setInterval(updTM, 100);
+        }
+      });
+      document.getElementById('tm-cancel-btn').addEventListener('click', resetTM);
+
+      renderAlarms();
+      renderWorld();
+      tick();
+      setInterval(tick, 1000);
+    })();
+  </script>
+</body>
+</html>

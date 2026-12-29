@@ -1,0 +1,60 @@
+name: Build iOS IPA (No Mac)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+    paths:
+      - 'ClockAlarmiOS/**'
+      - '.github/workflows/ios-build.yml'
+
+jobs:
+  build-unsigned-ipa:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: ClockAlarmiOS
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build unsigned iOS app
+        run: |
+          xcodebuild \
+            -project ClockAlarmiOS.xcodeproj \
+            -scheme ClockAlarmiOS \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            clean build
+
+      - name: Package IPA
+        run: |
+          rm -rf Payload ClockAlarmiOS-unsigned.ipa
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/ClockAlarmiOS.app Payload/
+          zip -r ClockAlarmiOS-unsigned.ipa Payload
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ClockAlarmiOS-ipa
+          path: ClockAlarmiOS/ClockAlarmiOS-unsigned.ipa
+          retention-days: 30

@@ -1,0 +1,5 @@
+.DS_Store
+ClockAlarmiOS/build/
+ClockAlarmiOS/Payload/
+ClockAlarmiOS/*.ipa
+ClockAlarmiOS/*.xcodeproj/
